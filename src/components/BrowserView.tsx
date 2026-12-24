@@ -19,6 +19,7 @@ import {
 } from '../browser/controller';
 import type { PageElement, SitePage, Content } from '../browser/sites';
 import { toast } from './common';
+import { HomeDashboard } from './HomeDashboard';
 
 const STATUS_LABEL: Record<AgentTask['status'], string> = {
   queued: 'Queued',
@@ -102,6 +103,7 @@ function PageContent({ tab, onEditHomepage }: { tab: Tab; onEditHomepage: () => 
             {md}
           </ReactMarkdown>
         </div>
+        <HomeDashboard />
       </div>
     );
   }
