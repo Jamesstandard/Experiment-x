@@ -1,12 +1,33 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Bot, Star, History, Home, ListTree, MessageSquare, MoreHorizontal, Plus, RotateCw, Settings2, Globe, Pencil, Square, X, Lock } from 'lucide-react';
-import { useBrowserState, navigateInput, goStep, reloadTab, stopLoading, selectTab, closeTab, openTab, setView, View, AgentTask, clearNavError, isTerminal , isBookmarked, toggleBookmark } from '../browser/controller';
+import { ArrowLeft, ArrowRight, Bot, Download, Star, History, Home, ListTree, MessageSquare, MoreHorizontal, Plus, RotateCw, Settings2, Globe, Pencil, Square, X, Lock } from 'lucide-react';
+import { useBrowserState, navigateInput, goStep, reloadTab, stopLoading, selectTab, closeTab, openTab, setView, View, AgentTask, clearNavError, isTerminal , isBookmarked, toggleBookmark, activeTab, pageText, recordDownload } from '../browser/controller';
 import { HOMEPAGE_URL } from '../browser/sites';
-import { Menu } from './common';
+import { Menu, toast } from './common';
+
+/** Saves the current page's text as a file and records it in Downloads (BR-007). */
+function downloadCurrentPage() {
+  const tab = activeTab();
+  if (tab.content.kind === 'home' || tab.content.kind === 'error') {
+    return toast('Nothing to download on this page.', 'error');
+  }
+  const text = pageText(tab);
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const name = `${(tab.title || 'page').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) || 'page'}.txt`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  recordDownload({ name, bytes: blob.size, sourceUrl: tab.url });
+  toast(`Saved ${name}`);
+}
 
 export function BrowserToolbar({ view, onDialog, agentTask, onShowBrowser }: {
   view: View;
-  onDialog: (name: 'homepage' | 'history' | 'settings' | 'bookmarks') => void;
+  onDialog: (name: 'homepage' | 'history' | 'settings' | 'bookmarks' | 'downloads') => void;
   agentTask?: AgentTask;
   onShowBrowser: () => void;
 }) {
@@ -39,6 +60,8 @@ export function BrowserToolbar({ view, onDialog, agentTask, onShowBrowser }: {
     { label: 'Edit homepage', icon: <Pencil size={16} />, onSelect: () => onDialog('homepage') },
     { label: isBookmarked(tab.url) ? 'Remove bookmark' : 'Bookmark this page', icon: <Star size={16} />, onSelect: () => toggleBookmark(tab.url, tab.title) },
     { label: 'Bookmarks', icon: <Star size={16} />, onSelect: () => onDialog('bookmarks') },
+    { label: 'Download page as text', icon: <Download size={16} />, onSelect: downloadCurrentPage },
+    { label: 'Downloads', icon: <Download size={16} />, onSelect: () => onDialog('downloads') },
     { label: 'History', icon: <History size={16} />, onSelect: () => onDialog('history') },
     { label: 'Browser settings', icon: <Settings2 size={16} />, onSelect: () => onDialog('settings') },
   ];

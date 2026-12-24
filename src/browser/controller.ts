@@ -91,11 +91,42 @@ export interface Bookmark {
   url: string;
   createdAt: string;
 }
+export interface Download {
+  id: string;
+  name: string;
+  bytes: number;
+  sourceUrl: string;
+  at: string;
+}
+export interface WorkflowStep {
+  id: string;
+  url: string;
+  title: string;
+  at: string;
+}
+export interface SavedRecording {
+  id: string;
+  name: string;
+  steps: WorkflowStep[];
+  at: string;
+}
+export interface Recorder {
+  /** Workflow recording switch. When on, the floating workflow controls appear. */
+  enabled: boolean;
+  status: 'idle' | 'recording' | 'paused';
+  steps: WorkflowStep[];
+  saved: SavedRecording[];
+}
+/** Agents that can be instructed from the browser composer. */
+export const BROWSER_AGENTS: { id: string; name: string }[] = [{ id: 'astra', name: 'Astra' }];
 export interface BrowserState {
   tabs: Tab[];
   activeTabId: string;
   visits: Visit[];
   bookmarks: Bookmark[];
+  downloads: Download[];
+  recorder: Recorder;
+  agentId: string;
   homepage: string;
   agentAccess: boolean;
   view: View;
@@ -131,6 +162,9 @@ function initialState(): BrowserState {
     activeTabId: tab.id,
     visits: [],
     bookmarks: [],
+    downloads: [],
+    recorder: { enabled: false, status: 'idle', steps: [], saved: [] },
+    agentId: 'astra',
     homepage: DEFAULT_HOMEPAGE,
     agentAccess: true,
     view: 'chat',
@@ -167,6 +201,12 @@ function reconcile(s: BrowserState): BrowserState {
     view: s.view === 'browser' ? 'browser' : 'chat',
     visits: s.visits ?? [],
     bookmarks: s.bookmarks ?? [],
+    downloads: s.downloads ?? [],
+    // After a reload a recording in progress resumes paused, so nothing is captured silently.
+    recorder: s.recorder
+      ? { enabled: !!s.recorder.enabled, status: s.recorder.status === 'recording' ? 'paused' : s.recorder.status ?? 'idle', steps: s.recorder.steps ?? [], saved: s.recorder.saved ?? [] }
+      : { enabled: false, status: 'idle', steps: [], saved: [] },
+    agentId: BROWSER_AGENTS.some((a) => a.id === s.agentId) ? s.agentId : 'astra',
     audit: s.audit ?? [],
   };
 }
@@ -394,6 +434,16 @@ async function loadUrl(
       visits: ok && content.kind !== 'home' ? [{ url: rawUrl, title, at: nowIso() }, ...s.visits].slice(0, MAX_VISITS) : s.visits,
       view: actor === 'human' ? 'browser' : s.view,
     };
+    // The recorder captures the human's page visits only (spec: workflows come from what the user does).
+    if (s.recorder.status === 'recording' && actor === 'human' && ok && content.kind !== 'home') {
+      next = {
+        ...next,
+        recorder: {
+          ...s.recorder,
+          steps: [...s.recorder.steps, { id: uid(), url: redactUrl(rawUrl), title, at: nowIso() }].slice(0, 200),
+        },
+      };
+    }
     if (actor === 'agent' || blocked) {
       next = addAudit(next, actor === 'agent' ? 'agent' : 'system', blocked ? `Blocked ${redactUrl(rawUrl)}: ${blocked}` : `Opened ${redactUrl(rawUrl)}`);
     }
@@ -500,7 +550,7 @@ function fingerprint(tab: Tab | undefined, ref: string, action: string, details:
 }
 
 /** Queue a browser task for an agent. Starts immediately if the browser is free. */
-export function startAgentTask(opts: { conversationId?: string; goal: string }): { id: string } | { error: string } {
+export function startAgentTask(opts: { conversationId?: string; goal: string; agentId?: string }): { id: string } | { error: string } {
   if (!state.agentAccess) {
     return { error: 'Agent browser access is turned off. Turn it on in the browser menu, then try again.' };
   }
@@ -515,7 +565,7 @@ export function startAgentTask(opts: { conversationId?: string; goal: string }):
   const task: AgentTask = {
     id: uid(),
     conversationId: opts.conversationId,
-    agentName: 'Astra',
+    agentName: BROWSER_AGENTS.find((a) => a.id === (opts.agentId ?? state.agentId))?.name ?? 'Astra',
     goal: opts.goal,
     plan,
     allowedSites: SAMPLE_HOSTS,
@@ -906,3 +956,58 @@ export function clearHistory() {
 export function clearNavError() {
   if (state.navError) patch((s) => ({ ...s, navError: undefined }));
 }
+
+// ── Agent selection, downloads and workflow recording ──────────────────────
+
+export function setSelectedAgent(id: string) {
+  if (!BROWSER_AGENTS.some((a) => a.id === id)) return;
+  patch((s) => ({ ...s, agentId: id }));
+}
+
+/** Plain text of the current page, used for downloads. */
+export function pageText(tab: Tab): string {
+  const c = tab.content;
+  const lines: string[] = [tab.title || tab.url, tab.url, ''];
+  if (c.kind === 'reader') {
+    for (const b of c.blocks) lines.push(b.kind === 'item' ? `- ${b.text}` : b.kind === 'quote' ? `> ${b.text}` : b.text);
+  } else if (c.kind === 'sample') {
+    for (const e of c.page.elements) if (e.kind === 'heading' || e.kind === 'text') lines.push(e.name);
+  }
+  return lines.join('\n') + '\n';
+}
+
+export function recordDownload(meta: { name: string; bytes: number; sourceUrl: string }) {
+  const d: Download = { id: uid(), name: meta.name.slice(0, 200), bytes: meta.bytes, sourceUrl: redactUrl(meta.sourceUrl), at: nowIso() };
+  patch((s) => addAudit({ ...s, downloads: [d, ...s.downloads].slice(0, 50) }, 'human', `Downloaded ${d.name}`));
+}
+export function clearDownloads() {
+  patch((s) => addAudit({ ...s, downloads: [] }, 'human', 'Cleared downloads list'));
+}
+
+export function setRecorderEnabled(on: boolean) {
+  patch((s) => {
+    const r = s.recorder;
+    const saved = !on && r.steps.length ? [{ id: uid(), name: `Workflow ${r.saved.length + 1}`, steps: r.steps, at: nowIso() }, ...r.saved].slice(0, 20) : r.saved;
+    const next = { ...r, enabled: on, status: 'idle' as const, steps: on ? r.steps : [], saved };
+    return addAudit({ ...s, recorder: next }, 'human', on ? 'Workflow recording on' : 'Workflow recording off');
+  });
+}
+export function recorderRecord() {
+  if (!state.recorder.enabled) return;
+  patch((s) => addAudit({ ...s, recorder: { ...s.recorder, status: 'recording' } }, 'human', 'Recording workflow'));
+}
+export function recorderPause() {
+  if (state.recorder.status !== 'recording') return;
+  patch((s) => addAudit({ ...s, recorder: { ...s.recorder, status: 'paused' } }, 'human', 'Paused workflow recording'));
+}
+/** Ends the recording and keeps its steps as a saved workflow draft. */
+export function recorderStop() {
+  const r = state.recorder;
+  if (r.status === 'idle') return;
+  patch((s) => {
+    const saved = r.steps.length ? [{ id: uid(), name: `Workflow ${r.saved.length + 1}`, steps: r.steps, at: nowIso() }, ...r.saved].slice(0, 20) : r.saved;
+    return addAudit({ ...s, recorder: { ...s.recorder, status: 'idle', steps: [], saved } }, 'human', `Stopped recording (${r.steps.length} steps saved as a draft)`);
+  });
+}
+export function recorderStepBack() { goStep(-1); }
+export function recorderStepForward() { goStep(1); }

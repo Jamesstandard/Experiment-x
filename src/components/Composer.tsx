@@ -58,6 +58,7 @@ export function Composer({
   offline,
   autoFocus,
   footerHint,
+  topBar,
 }: {
   draftKey: string;
   mode: Mode;
@@ -71,6 +72,8 @@ export function Composer({
   offline?: boolean;
   autoFocus?: boolean;
   footerHint?: React.ReactNode;
+  /** Optional bar above the composer (used for browser agent controls). */
+  topBar?: React.ReactNode;
 }) {
   const initial = drafts.get(draftKey);
   const [text, setText] = useState(initial?.text ?? '');
@@ -203,6 +206,7 @@ export function Composer({
 
   return (
     <div className="composer-wrap">
+      {topBar}
       {modeNote && (
         <div className="mode-note" role="status">
           {modeNote}

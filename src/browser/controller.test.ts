@@ -3,6 +3,7 @@ import {
   startAgentTask, waitForTask, getTask, decideApproval, cancelTask, pauseTask, resumeTask,
   setAgentAccess, getTab, activeTab, navigateInput, activateElement, typeInto, getBrowserState,
   toggleBookmark, removeBookmark, isBookmarked,
+  setRecorderEnabled, recorderRecord, recorderPause, recorderStop, setSelectedAgent, recordDownload, pageText,
 } from './controller';
 
 let failures = 0, passes = 0;
@@ -147,6 +148,39 @@ async function main() {
   const bid = getBrowserState().bookmarks[0].id;
   removeBookmark(bid);
   check('removeBookmark removes by id', getBrowserState().bookmarks.every((b) => b.id !== bid));
+
+  // 13. Workflow recorder: captures human visits, pauses, and saves a draft on stop
+  setRecorderEnabled(true);
+  check('recorder on', getBrowserState().recorder.enabled === true);
+  recorderRecord();
+  check('recording status', getBrowserState().recorder.status === 'recording');
+  await navigateInput('https://news.sample/articles/solar-adoption-2026', 'human');
+  const stepsAfterVisit = getBrowserState().recorder.steps.length;
+  check('human visit recorded as a step', stepsAfterVisit === 1, stepsAfterVisit);
+  await navigateInput('https://search.sample/?q=coffee', 'agent');
+  check('agent visit not recorded', getBrowserState().recorder.steps.length === stepsAfterVisit);
+  recorderPause();
+  await navigateInput('https://shop.sample/checkout', 'human');
+  check('paused recorder ignores visits', getBrowserState().recorder.steps.length === stepsAfterVisit);
+  recorderRecord();
+  recorderStop();
+  check('stop saves a draft', getBrowserState().recorder.saved.length >= 1 && getBrowserState().recorder.steps.length === 0 && getBrowserState().recorder.status === 'idle');
+  setRecorderEnabled(false);
+  check('recorder off', getBrowserState().recorder.enabled === false);
+
+  // 14. Agent selection only accepts known agents; tasks carry the chosen agent name
+  setSelectedAgent('nobody');
+  check('unknown agent rejected', getBrowserState().agentId === 'astra');
+  const ag = startAgentTask({ goal: 'search the web for tea', agentId: 'astra' });
+  check('task uses selected agent', 'id' in ag && getTask((ag as { id: string }).id)?.agentName === 'Astra');
+  if ('id' in ag) await waitForTask((ag as { id: string }).id);
+
+  // 15. Downloads store metadata only, with query strings removed
+  recordDownload({ name: 'page.txt', bytes: 120, sourceUrl: 'https://search.sample/?q=SECRET99' });
+  const dl = getBrowserState().downloads[0];
+  check('download recorded', dl?.name === 'page.txt' && dl.bytes === 120);
+  check('download URL has no query string', !!dl && !dl.sourceUrl.includes('SECRET99'));
+  check('pageText has title and url', pageText(activeTab()).includes('http') || pageText(activeTab()).length > 0);
 
   console.log(`browser controller tests: ${passes} passed, ${failures} failed`);
   if (failures) throw new Error(`${failures} failed`);

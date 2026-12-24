@@ -5,14 +5,14 @@ import { Artifact, Task, titleFromPrompt } from '../types';
 import { navigate } from '../router';
 import { answerQuestion, confirmAction, queueOrStart, retryRun, stopTask, isRunActive, kickoff } from '../engine';
 import { Composer, Mode, clearDraft, setDraft } from './Composer';
-import { CollapsedComposer } from './CollapsedComposer';
 import { Timeline, ProgressCard, PlanSteps } from './Timeline';
 import { ArtifactCard, ArtifactPreview } from './Artifacts';
 import { Dialog } from './Dialog';
 import { EmptyState, Menu, StatusBadge, isLive, toast } from './common';
 import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserView } from './BrowserView';
-import { HomepageDialog, HistoryDialog, BrowserSettingsDialog, BookmarksDialog } from './BrowserDialogs';
+import { HomepageDialog, HistoryDialog, BrowserSettingsDialog, BookmarksDialog, DownloadsDialog } from './BrowserDialogs';
+import { BrowserActionBar } from './BrowserActionBar';
 import { useBrowserState, setView, AgentTask, ACTIVE_STATUSES, startAgentTask, cancelConversationTasks } from '../browser/controller';
 import { planGoal } from '../browser/agent';
 
@@ -24,7 +24,7 @@ const SUGGESTIONS: { text: string; mode: Mode }[] = [
   { text: 'Search the web for coffee roasters in Lagos and summarize the top results', mode: 'agent' },
 ];
 
-type Dialogs = null | 'rename' | 'delete' | 'move' | 'homepage' | 'history' | 'settings' | 'bookmarks';
+type Dialogs = null | 'rename' | 'delete' | 'move' | 'homepage' | 'history' | 'settings' | 'bookmarks' | 'downloads';
 
 /**
  * The unified workspace. One screen holds the browser toolbar, a canvas that
@@ -110,6 +110,10 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
   const lastPlan = [...events].reverse().find((e) => e.type === 'plan_update');
 
   const onSend = (text: string, attachments: any[], m: Mode, fromBrowser = false) => {
+    // In the browser, every message instructs the selected connected agent.
+    if (fromBrowser && view === 'browser' && attachments.length === 0 && text && !(planGoal(text).intent !== 'unknown')) {
+      return toast('Astra can’t plan that in the browser yet. Try “search the web for …”, “order … from the shop”, or “sign in”.', 'error');
+    }
     // Browser goals (search, order, sign in) run as an identity-bound browser task
     // and appear as a card in this conversation (spec §6.1).
     const isBrowserGoal = !!text && attachments.length === 0 && (m === 'agent' || fromBrowser) && planGoal(text).intent !== 'unknown';
@@ -128,7 +132,7 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
         api.addEvent(task.id, 'user_message', { text });
         clearDraft(draftKey);
       }
-      const res = startAgentTask({ conversationId, goal: text });
+      const res = startAgentTask({ conversationId, goal: text, agentId: browser.agentId });
       if ('error' in res) {
         api.addEvent(conversationId!, 'status_update', { label: res.error });
       } else {
@@ -339,10 +343,10 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
           )}
         </div>
 
-        {view === 'chat' ? (
-          <div style={{ borderTop: '1px solid var(--border)' }}>
+        <div style={{ borderTop: '1px solid var(--border)' }}>
             <Composer
               key={`${draftKey}:${composerKey}`}
+              topBar={view === 'browser' ? <BrowserActionBar /> : undefined}
               draftKey={draftKey}
               mode={mode}
               onModeChange={setMode}
@@ -355,7 +359,7 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
                   : task ? 'Continue this work…'
                   : mode === 'agent' ? 'Describe the work you want done…' : 'Ask anything…'
               }
-              onSend={(text, attachments, m) => onSend(text, attachments, m)}
+              onSend={(text, attachments, m) => onSend(text, attachments, m, view === 'browser')}
               footerHint={
                 live && !awaiting ? (
                   <span className="row" style={{ justifyContent: 'center' }}>
@@ -364,14 +368,7 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
                 ) : undefined
               }
             />
-          </div>
-        ) : (
-          <CollapsedComposer
-            disabled={!online}
-            onExpand={() => setView('chat')}
-            onSend={(text) => onSend(text, [], 'chat', true)}
-          />
-        )}
+        </div>
       </div>
 
       {task && contextOpen && (
@@ -409,6 +406,7 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
       {dialog === 'history' && <HistoryDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <BrowserSettingsDialog onClose={() => setDialog(null)} />}
       {dialog === 'bookmarks' && <BookmarksDialog onClose={() => setDialog(null)} />}
+      {dialog === 'downloads' && <DownloadsDialog onClose={() => setDialog(null)} />}
 
       {task && dialog === 'rename' && (
         <RenameDialog initial={task.title} onClose={() => setDialog(null)} onSave={rename} />

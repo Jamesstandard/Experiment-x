@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useBrowserState, saveHomepage, resetHomepage, clearHistory, setAgentAccess, navigateInput, removeBookmark, openTab } from '../browser/controller';
+import { useBrowserState, saveHomepage, resetHomepage, clearHistory, setAgentAccess, navigateInput, removeBookmark, openTab, clearDownloads } from '../browser/controller';
 import { SEARCH_BASE } from '../browser/sites';
 import { Dialog } from './Dialog';
 import { EmptyState, toast } from './common';
@@ -131,6 +131,36 @@ export function BrowserSettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <div className="tiny">Not available in this prototype: downloads, cookies, workflow recording, and Android default-browser registration.</div>
+    </Dialog>
+  );
+}
+
+export function DownloadsDialog({ onClose }: { onClose: () => void }) {
+  const { downloads } = useBrowserState();
+  return (
+    <Dialog
+      title="Downloads"
+      onClose={onClose}
+      footer={
+        <>
+          {downloads.length > 0 && <button className="btn danger" onClick={() => { clearDownloads(); toast('Downloads list cleared'); }}>Clear list</button>}
+          <button className="btn" onClick={onClose}>Close</button>
+        </>
+      }
+    >
+      <p className="small muted">Files saved from the browser. Each entry shows the source address, with query strings removed.</p>
+      {downloads.length === 0 ? (
+        <EmptyState title="No downloads yet" body="Use Download page in the browser menu to save a page as text." />
+      ) : (
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} aria-label="Saved downloads">
+          {downloads.map((d) => (
+            <li key={d.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+              <div style={{ fontWeight: 600 }}>{d.name}</div>
+              <div className="tiny truncate">{d.sourceUrl} · {(d.bytes / 1024).toFixed(1)} KB · {new Date(d.at).toLocaleString()}</div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Dialog>
   );
 }

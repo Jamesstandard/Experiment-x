@@ -20,6 +20,7 @@ import {
 import type { PageElement, SitePage, Content } from '../browser/sites';
 import { toast } from './common';
 import { HomeDashboard } from './HomeDashboard';
+import { WorkflowControls } from './WorkflowControls';
 
 const STATUS_LABEL: Record<AgentTask['status'], string> = {
   queued: 'Queued',
@@ -56,9 +57,18 @@ export function BrowserView({ onEditHomepage }: { onEditHomepage: () => void }) 
   const locked = !!task && (task.status === 'running' || task.status === 'needs_approval');
 
   return (
-    <div className="browser-canvas">
+    <div
+      className="browser-canvas"
+      style={{
+        position: 'relative',
+        minHeight: '100%',
+        backgroundImage: "linear-gradient(rgba(8,12,22,0.78), rgba(8,12,22,0.88)), url('/browser.jpg')",
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }}
+    >
       {task && <AgentStrip task={task} />}
-      <div className="browser-page" aria-busy={tab.loading}>
+      <div className="browser-page" aria-busy={tab.loading} style={{ background: "color-mix(in srgb, var(--bg) 94%, transparent)" }}>
         {locked && (
           <div className="lock-note" role="status">
             <HandMetal size={16} aria-hidden="true" />
@@ -69,6 +79,7 @@ export function BrowserView({ onEditHomepage }: { onEditHomepage: () => void }) 
           <PageContent tab={tab} onEditHomepage={onEditHomepage} />
         </div>
       </div>
+      <WorkflowControls />
     </div>
   );
 }
