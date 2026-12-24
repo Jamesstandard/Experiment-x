@@ -1,0 +1,31 @@
+{
+  "name": "astra-workspace",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test:browser": "esbuild src/browser/policy.test.ts --bundle --platform=node --format=esm --outfile=/tmp/policy-test.mjs --log-level=warning && node /tmp/policy-test.mjs && esbuild src/browser/controller.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ctl-test.mjs --log-level=warning && node /tmp/ctl-test.mjs && esbuild server/egress.test.ts --bundle --platform=node --format=esm --outfile=/tmp/egress-test.mjs --log-level=warning && node /tmp/egress-test.mjs"
+  },
+  "dependencies": {
+    "docx": "^9.1.0",
+    "lucide-react": "^0.469.0",
+    "node-html-parser": "^6.1.13",
+    "pptxgenjs": "^3.12.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-markdown": "^9.0.1",
+    "remark-gfm": "^4.0.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "simple-icons": "^16.41.0",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3"
+  }
+}

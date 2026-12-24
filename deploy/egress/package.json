@@ -1,0 +1,7 @@
+{
+  "name": "astra-egress-proxy",
+  "private": true,
+  "dependencies": {
+    "node-html-parser": "^6.1.13"
+  }
+}
