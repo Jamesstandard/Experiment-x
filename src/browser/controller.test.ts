@@ -2,6 +2,7 @@
 import {
   startAgentTask, waitForTask, getTask, decideApproval, cancelTask, pauseTask, resumeTask,
   setAgentAccess, getTab, activeTab, navigateInput, activateElement, typeInto, getBrowserState,
+  toggleBookmark, removeBookmark, isBookmarked,
 } from './controller';
 
 let failures = 0, passes = 0;
@@ -133,6 +134,19 @@ async function main() {
   await navigateInput('http://127.0.0.1/?token=SECRET123', 'agent').catch(() => undefined);
   const auditText = JSON.stringify(getBrowserState().audit);
   check('audit excludes query strings', !auditText.includes('SECRET123'));
+
+  // 12. Bookmarks: save, duplicate-safe toggle, reject unsafe schemes, remove
+  toggleBookmark('https://news.sample/articles/solar-adoption-2026', 'Solar news');
+  check('bookmark saved', isBookmarked('https://news.sample/articles/solar-adoption-2026'));
+  check('bookmark count 1', getBrowserState().bookmarks.length === 1, getBrowserState().bookmarks);
+  toggleBookmark('https://news.sample/articles/solar-adoption-2026', 'Solar news');
+  check('second toggle removes', !isBookmarked('https://news.sample/articles/solar-adoption-2026'));
+  toggleBookmark('javascript:alert(1)', 'bad');
+  check('javascript: URLs are not bookmarked', getBrowserState().bookmarks.every((b) => !b.url.startsWith('javascript:')));
+  toggleBookmark('https://shop.sample/checkout', 'Checkout');
+  const bid = getBrowserState().bookmarks[0].id;
+  removeBookmark(bid);
+  check('removeBookmark removes by id', getBrowserState().bookmarks.every((b) => b.id !== bid));
 
   console.log(`browser controller tests: ${passes} passed, ${failures} failed`);
   if (failures) throw new Error(`${failures} failed`);

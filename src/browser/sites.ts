@@ -12,7 +12,9 @@ export const DEFAULT_HOMEPAGE = `# Welcome to Astra Browser
 Search the sample web, or open one of the pages below. Pages marked *sample* run inside this app.
 
 - [Search the sample web for coffee](https://search.sample/?q=coffee)
+- [Search the sample web for solar energy](https://search.sample/?q=solar+energy)
 - [Solar news article](https://news.sample/articles/solar-adoption-2026)
+- [Search the sample web for news](https://search.sample/?q=news)
 - [Sample shop checkout](https://shop.sample/checkout)
 - [Sample sign-in page](https://login.sample/)
 

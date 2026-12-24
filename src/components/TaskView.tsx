@@ -12,7 +12,7 @@ import { Dialog } from './Dialog';
 import { EmptyState, Menu, StatusBadge, isLive, toast } from './common';
 import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserView } from './BrowserView';
-import { HomepageDialog, HistoryDialog, BrowserSettingsDialog } from './BrowserDialogs';
+import { HomepageDialog, HistoryDialog, BrowserSettingsDialog, BookmarksDialog } from './BrowserDialogs';
 import { useBrowserState, setView, AgentTask, ACTIVE_STATUSES, startAgentTask, cancelConversationTasks } from '../browser/controller';
 import { planGoal } from '../browser/agent';
 
@@ -24,7 +24,7 @@ const SUGGESTIONS: { text: string; mode: Mode }[] = [
   { text: 'Search the web for coffee roasters in Lagos and summarize the top results', mode: 'agent' },
 ];
 
-type Dialogs = null | 'rename' | 'delete' | 'move' | 'homepage' | 'history' | 'settings';
+type Dialogs = null | 'rename' | 'delete' | 'move' | 'homepage' | 'history' | 'settings' | 'bookmarks';
 
 /**
  * The unified workspace. One screen holds the browser toolbar, a canvas that
@@ -408,6 +408,7 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
       {dialog === 'homepage' && <HomepageDialog onClose={() => setDialog(null)} />}
       {dialog === 'history' && <HistoryDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <BrowserSettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'bookmarks' && <BookmarksDialog onClose={() => setDialog(null)} />}
 
       {task && dialog === 'rename' && (
         <RenameDialog initial={task.title} onClose={() => setDialog(null)} onSave={rename} />

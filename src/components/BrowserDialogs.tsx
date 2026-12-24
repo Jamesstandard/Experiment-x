@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useBrowserState, saveHomepage, resetHomepage, clearHistory, setAgentAccess, navigateInput } from '../browser/controller';
+import { useBrowserState, saveHomepage, resetHomepage, clearHistory, setAgentAccess, navigateInput, removeBookmark, openTab } from '../browser/controller';
 import { SEARCH_BASE } from '../browser/sites';
 import { Dialog } from './Dialog';
 import { EmptyState, toast } from './common';
@@ -35,6 +35,30 @@ export function HomepageDialog({ onClose }: { onClose: () => void }) {
       <div className="card md" style={{ maxHeight: 200, overflow: 'auto' }}>
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
       </div>
+    </Dialog>
+  );
+}
+
+export function BookmarksDialog({ onClose }: { onClose: () => void }) {
+  const { bookmarks } = useBrowserState();
+  return (
+    <Dialog title="Bookmarks" onClose={onClose} footer={<button className="btn" onClick={onClose}>Close</button>}>
+      {bookmarks.length === 0 ? (
+        <EmptyState title="No bookmarks yet" body="Use the page menu to bookmark the page you are viewing." />
+      ) : (
+        <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0 }} aria-label="Saved bookmarks">
+          {bookmarks.map((b) => (
+            <li key={b.id} className="row" style={{ gap: 8, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="truncate" style={{ fontWeight: 600 }}>{b.title}</div>
+                <div className="tiny truncate">{b.url}</div>
+              </div>
+              <button className="btn small" onClick={() => { openTab(b.url, 'human'); onClose(); }}>Open</button>
+              <button className="btn small" onClick={() => { removeBookmark(b.id); toast('Bookmark removed'); }} aria-label={`Remove bookmark ${b.title}`}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </Dialog>
   );
 }
@@ -106,7 +130,7 @@ export function BrowserSettingsDialog({ onClose }: { onClose: () => void }) {
           <div className="tiny">Agent tasks may only use the sample sites: search, news, shop, and sign-in samples.</div>
         </div>
       </div>
-      <div className="tiny">Not available in this prototype: bookmarks, downloads, cookies, workflow recording, and Android default-browser registration.</div>
+      <div className="tiny">Not available in this prototype: downloads, cookies, workflow recording, and Android default-browser registration.</div>
     </Dialog>
   );
 }

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Bot, History, Home, ListTree, MessageSquare, MoreHorizontal, Plus, RotateCw, Settings2, Globe, Pencil, Square, X, Lock } from 'lucide-react';
-import { useBrowserState, navigateInput, goStep, reloadTab, stopLoading, selectTab, closeTab, openTab, setView, View, AgentTask, clearNavError, isTerminal } from '../browser/controller';
+import { ArrowLeft, ArrowRight, Bot, Star, History, Home, ListTree, MessageSquare, MoreHorizontal, Plus, RotateCw, Settings2, Globe, Pencil, Square, X, Lock } from 'lucide-react';
+import { useBrowserState, navigateInput, goStep, reloadTab, stopLoading, selectTab, closeTab, openTab, setView, View, AgentTask, clearNavError, isTerminal , isBookmarked, toggleBookmark } from '../browser/controller';
 import { HOMEPAGE_URL } from '../browser/sites';
 import { Menu } from './common';
 
 export function BrowserToolbar({ view, onDialog, agentTask, onShowBrowser }: {
   view: View;
-  onDialog: (name: 'homepage' | 'history' | 'settings') => void;
+  onDialog: (name: 'homepage' | 'history' | 'settings' | 'bookmarks') => void;
   agentTask?: AgentTask;
   onShowBrowser: () => void;
 }) {
@@ -37,6 +37,8 @@ export function BrowserToolbar({ view, onDialog, agentTask, onShowBrowser }: {
     { label: 'New tab', icon: <Plus size={16} />, onSelect: () => openTab(HOMEPAGE_URL, 'human') },
     { label: 'Go to homepage', icon: <Home size={16} />, onSelect: () => void navigateInput('astra://home') },
     { label: 'Edit homepage', icon: <Pencil size={16} />, onSelect: () => onDialog('homepage') },
+    { label: isBookmarked(tab.url) ? 'Remove bookmark' : 'Bookmark this page', icon: <Star size={16} />, onSelect: () => toggleBookmark(tab.url, tab.title) },
+    { label: 'Bookmarks', icon: <Star size={16} />, onSelect: () => onDialog('bookmarks') },
     { label: 'History', icon: <History size={16} />, onSelect: () => onDialog('history') },
     { label: 'Browser settings', icon: <Settings2 size={16} />, onSelect: () => onDialog('settings') },
   ];

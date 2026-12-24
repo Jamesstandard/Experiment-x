@@ -85,10 +85,17 @@ export interface AuditEntry {
   actor: 'human' | 'agent' | 'system';
   text: string;
 }
+export interface Bookmark {
+  id: string;
+  title: string;
+  url: string;
+  createdAt: string;
+}
 export interface BrowserState {
   tabs: Tab[];
   activeTabId: string;
   visits: Visit[];
+  bookmarks: Bookmark[];
   homepage: string;
   agentAccess: boolean;
   view: View;
@@ -123,6 +130,7 @@ function initialState(): BrowserState {
     tabs: [tab],
     activeTabId: tab.id,
     visits: [],
+    bookmarks: [],
     homepage: DEFAULT_HOMEPAGE,
     agentAccess: true,
     view: 'chat',
@@ -158,6 +166,7 @@ function reconcile(s: BrowserState): BrowserState {
     agentAccess: s.agentAccess ?? true,
     view: s.view === 'browser' ? 'browser' : 'chat',
     visits: s.visits ?? [],
+    bookmarks: s.bookmarks ?? [],
     audit: s.audit ?? [],
   };
 }
@@ -874,6 +883,22 @@ export function saveHomepage(markdown: string) {
 }
 export function resetHomepage() {
   patch((s) => addAudit({ ...s, homepage: DEFAULT_HOMEPAGE }, 'human', 'Reset the homepage to the default'));
+}
+export function isBookmarked(url: string): boolean {
+  return state.bookmarks.some((b) => b.url === url);
+}
+/** Adds the page to bookmarks, or removes it when already saved. Only http(s) and sample pages can be saved. */
+export function toggleBookmark(url: string, title: string) {
+  if (!/^(https?:|astra:)/.test(url)) return;
+  if (isBookmarked(url)) {
+    patch((s) => addAudit({ ...s, bookmarks: s.bookmarks.filter((b) => b.url !== url) }, 'human', 'Removed a bookmark'));
+    return;
+  }
+  const bm: Bookmark = { id: uid(), title: (title || url).slice(0, 200), url, createdAt: new Date().toISOString() };
+  patch((s) => addAudit({ ...s, bookmarks: [bm, ...s.bookmarks].slice(0, 200) }, 'human', 'Bookmarked a page'));
+}
+export function removeBookmark(id: string) {
+  patch((s) => addAudit({ ...s, bookmarks: s.bookmarks.filter((b) => b.id !== id) }, 'human', 'Removed a bookmark'));
 }
 export function clearHistory() {
   patch((s) => addAudit({ ...s, visits: [] }, 'human', 'Cleared browsing history'));
