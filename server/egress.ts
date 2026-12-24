@@ -15,7 +15,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { parse, HTMLElement, Node as HNode } from 'node-html-parser';
-import { isPrivateAddress } from '../src/browser/policy';
+import { isPrivateAddress } from '../src/browser/policy.js';
 
 export const MAX_REDIRECTS = 5;
 export const TIMEOUT_MS = 8000;
