@@ -31,6 +31,10 @@ Reasons:
 
 Both engines share the same weakness: a renderer crash closes the browser. The adapter must treat a crash as a session loss. It must relaunch and mark the task interrupted. It must never replay a consequential step (spec §9.2).
 
-## Not decided: where Chromium runs
+## Decision: where Chromium runs
 
-Neither engine can run inside the Vercel web app. A real browser needs a long-running host, which is a separate decision. Open options are listed in the pillar 2 status. Until that decision is made, pillar 2 cannot give genuine browser control in the deployed app.
+The user chose to move the egress proxy and Chromium to one long-running host. The Vercel egress function (`astra-egress-proxy`, `/api/browse`) cannot host Chromium, so it moves.
+
+Cutover rule: the Vercel egress function stays live and in use until the new host passes the egress test suite and a browser smoke test. Only then is the web app switched to the new host. The Vercel function is retired after that. This changes the production setup that was approved earlier, so it is recorded here.
+
+Still needed before the host is built: the host (provider, OS, region), and how the sandbox can reach it (SSH key or deploy target). No credentials are stored in this repository.
