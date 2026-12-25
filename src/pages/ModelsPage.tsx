@@ -5,6 +5,10 @@ import { fmt, type DownloadRecord } from '../llm/download/manager';
 import { DEFAULT_SETTINGS, estimateMemory, effectiveFlashAttn, validateSettings, type KvType, type RuntimeSettings } from '../llm/runtime/memory';
 import type { RuntimeStatus } from '../llm/runtime/localRuntime';
 import { toast } from '../components/common';
+import { ProvidersPanel, useKeyVersion } from '../components/ProvidersPanel';
+import { MODELS, findProvider } from '../llm/registry';
+import { hasKey } from '../llm/keyVault';
+import type { ModelProfile } from '../llm/types';
 
 function useDownloads(): DownloadRecord[] {
   const [list, setList] = useState<DownloadRecord[]>(() => downloads.list());
@@ -41,6 +45,8 @@ export function ModelsPage() {
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [draft, setDraft] = useState('');
+  const [chatModelId, setChatModelId] = useState('');
+  const keyVersion = useKeyVersion();
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -81,18 +87,29 @@ export function ModelsPage() {
     } finally { setBusy(false); }
   };
 
+  // Models that can answer right now: on-device once loaded, cloud models once their key is set.
+  const chatOptions = useMemo(() => {
+    void keyVersion;
+    return MODELS.filter((m) => {
+      if (!m.enabled) return false;
+      if (m.isLocal) return rt.state === 'loaded';
+      const p = findProvider(m.providerId);
+      if (!p || !p.enabled || !m.remoteModelId) return false;
+      return p.authType === 'none' || hasKey(p.id);
+    });
+  }, [rt.state, keyVersion]);
+  const activeChatId = chatOptions.some((m) => m.id === chatModelId) ? chatModelId : chatOptions[0]?.id ?? '';
+
   const send = async () => {
     const text = draft.trim();
-    if (!text || busy) return;
+    if (!text || busy || !activeChatId) return;
     setDraft('');
     const next = [...chat, { role: 'user' as const, content: text }];
     setChat(next);
     setBusy(true);
     try {
-      const res = await gateway.generate(
-        { id: 'on-device', name: 'On device', modelId: entry.id, temperature: 0.7, maxOutputTokens: 256, isDefault: false, createdAt: 0, updatedAt: 0 } as any,
-        next.map(({ role, content }) => ({ role, content })),
-      );
+      const profile: ModelProfile = { id: 'chat', name: 'Chat', modelId: activeChatId, temperature: 0.7, maxOutputTokens: 256, isDefault: false, createdAt: 0, updatedAt: 0 };
+      const res = await gateway.generate(profile, next.map(({ role, content }) => ({ role, content })));
       setChat((c) => [...c, { role: 'assistant', content: res.text }]);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Generation failed.', 'error');
@@ -198,16 +215,23 @@ export function ModelsPage() {
         </div>
       </section>
 
-      {rt.state === 'loaded' && (
+      <ProvidersPanel />
+
+      {chatOptions.length > 0 && (
         <section className="card" style={{ padding: 16, marginTop: 16, display: 'grid', gap: 10 }} aria-labelledby="test-card">
           <h2 id="test-card" style={{ margin: 0, fontSize: 16 }}>Try it</h2>
+          <label className="small">Model
+            <select className="input" value={activeChatId} onChange={(e) => setChatModelId(e.target.value)}>
+              {chatOptions.map((m) => <option key={m.id} value={m.id}>{m.displayName}{m.isLocal ? ' (on device)' : ''}</option>)}
+            </select>
+          </label>
           <div style={{ display: 'grid', gap: 8, maxHeight: 320, overflow: 'auto' }} aria-live="polite">
             {chat.map((m, i) => <div key={i} className="small"><strong>{m.role === 'user' ? 'You' : 'Model'}:</strong> {m.content}</div>)}
             {busy && <div className="small muted">Generating…</div>}
           </div>
           <form onSubmit={(e) => { e.preventDefault(); void send(); }} style={{ display: 'flex', gap: 8 }}>
-            <input className="input grow" aria-label="Message" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask the on-device model" />
-            <button className="btn primary" disabled={busy || !draft.trim()}>Send</button>
+            <input className="input grow" aria-label="Message" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask a model" />
+            <button className="btn primary" disabled={busy || !draft.trim() || !activeChatId}>Send</button>
           </form>
         </section>
       )}
