@@ -1011,3 +1011,41 @@ export function recorderStop() {
 }
 export function recorderStepBack() { goStep(-1); }
 export function recorderStepForward() { goStep(1); }
+
+// ── Browser panels from outside the browser (sidebar, BR-016) ─────────────
+
+export type BrowserPanel = 'homepage' | 'history' | 'settings' | 'bookmarks' | 'downloads';
+let pendingPanel: BrowserPanel | null = null;
+const panelListeners = new Set<(p: BrowserPanel) => void>();
+
+/** Shows the browser and opens one of its dialogs. Works whether or not the browser is mounted. */
+export function openBrowserPanel(panel: BrowserPanel) {
+  setView('browser');
+  pendingPanel = panel;
+  panelListeners.forEach((l) => l(panel));
+}
+export function subscribeBrowserPanel(listener: (p: BrowserPanel) => void): () => void {
+  panelListeners.add(listener);
+  return () => panelListeners.delete(listener);
+}
+/** Returns and clears a panel request made while the browser was not mounted. */
+export function takePendingPanel(): BrowserPanel | null {
+  const p = pendingPanel;
+  pendingPanel = null;
+  return p;
+}
+
+// ── Live activity (BR-017). Counts come from state only; nothing is estimated. ──
+
+export interface ActivityCounts {
+  activeAgentTasks: number;
+  loadingTabs: number;
+  recording: boolean;
+}
+export function activityCounts(s: BrowserState): ActivityCounts {
+  return {
+    activeAgentTasks: s.tasks.filter((t) => !isTerminal(t.status)).length,
+    loadingTabs: s.tabs.filter((t) => t.loading).length,
+    recording: s.recorder.status === 'recording',
+  };
+}

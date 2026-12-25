@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { DEFAULT_HOMEPAGE } from '../browser/sites';
+import { parseHomepage, serializeHomepage, addSection, removeSection, moveSection, missingShipped, restoreSection, type HomepageDoc } from '../browser/homepageSections';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useBrowserState, saveHomepage, resetHomepage, clearHistory, setAgentAccess, navigateInput, removeBookmark, openTab, clearDownloads } from '../browser/controller';
@@ -8,9 +11,23 @@ import { EmptyState, toast } from './common';
 
 export function HomepageDialog({ onClose }: { onClose: () => void }) {
   const { homepage } = useBrowserState();
+  const shipped = useMemo(() => parseHomepage(DEFAULT_HOMEPAGE), []);
   const [text, setText] = useState(homepage);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [sectionError, setSectionError] = useState<string | null>(null);
   const dirty = text !== homepage;
+  const doc = useMemo(() => parseHomepage(text), [text]);
+  const missing = missingShipped(doc, shipped);
+
+  const run = (r: { doc: HomepageDoc; error?: string }) => {
+    if (r.error) { setSectionError(r.error); return false; }
+    setSectionError(null);
+    setText(serializeHomepage(r.doc));
+    return true;
+  };
+  const move = (i: number, dir: -1 | 1) => run({ doc: moveSection(doc, i, dir) });
+
   return (
     <Dialog
       title="Edit homepage"
@@ -29,7 +46,39 @@ export function HomepageDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="small muted">Your homepage is Markdown. Links open inside the browser. Scripts and raw HTML are not run.</p>
-      <label htmlFor="hp-text" className="label">Content</label>
+
+      <div className="label">Sections</div>
+      {doc.sections.length === 0 ? (
+        <p className="small muted" style={{ margin: 0 }}>No sections. Add one below, or write Markdown headings with "## ".</p>
+      ) : (
+        <ul aria-label="Homepage sections" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+          {doc.sections.map((sec, i) => (
+            <li key={`${sec.title}-${i}`} className="row" style={{ gap: 6 }}>
+              <span className="grow truncate" style={{ fontWeight: 600 }}>{sec.title}</span>
+              <button className="btn small" aria-label={`Move ${sec.title} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
+              <button className="btn small" aria-label={`Move ${sec.title} down`} disabled={i === doc.sections.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
+              <button className="btn small danger" aria-label={`Delete ${sec.title}`} onClick={() => run({ doc: removeSection(doc, i) })}><Trash2 size={14} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="row" style={{ gap: 6, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); if (run(addSection(doc, newTitle))) { setNewTitle(''); toast('Section added'); } }}>
+        <input className="input grow" aria-label="New section title" placeholder="New section title" value={newTitle} maxLength={80} onChange={(e) => setNewTitle(e.target.value)} />
+        <button className="btn" disabled={!newTitle.trim()}><Plus size={14} /> Add section</button>
+      </form>
+      {missing.length > 0 && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          <span className="small muted">Shipped sections removed:</span>
+          {missing.map((sec) => (
+            <button key={sec.title} className="btn small" aria-label={`Restore ${sec.title}`} onClick={() => { if (run(restoreSection(doc, shipped, sec.title))) toast(`Restored "${sec.title}"`); }}>
+              <RotateCcw size={14} /> Restore {sec.title}
+            </button>
+          ))}
+        </div>
+      )}
+      {sectionError && <div role="alert" className="small" style={{ color: 'var(--error)', marginTop: 6 }}>{sectionError}</div>}
+
+      <label htmlFor="hp-text" className="label" style={{ marginTop: 12 }}>Content</label>
       <textarea id="hp-text" className="textarea" style={{ minHeight: 220, fontFamily: 'var(--mono)', fontSize: 13 }} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="label">Preview</div>
       <div className="card md" style={{ maxHeight: 200, overflow: 'auto' }}>

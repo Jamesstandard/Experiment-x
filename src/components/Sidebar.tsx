@@ -1,5 +1,7 @@
 import React from 'react';
-import { Bot, Cpu, FolderKanban, Files, ListChecks, MessageSquare, Plug, Plus, Settings, Timer, AlertCircle, LogOut } from 'lucide-react';
+import { Bot, Cpu, FolderKanban, Files, ListChecks, MessageSquare, Plug, Plus, Settings, Timer, AlertCircle, LogOut, Globe, Star, History, Download, Home, Workflow } from 'lucide-react';
+import { useBrowserState, activityCounts, openBrowserPanel, type BrowserPanel } from '../browser/controller';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { Route, navigate } from '../router';
 import { isLive, STATUS_META } from './common';
@@ -39,6 +41,7 @@ export function Sidebar({ route, onNavigate, onSignOut }: { route: Route; onNavi
         <NavItem icon={<Plug size={18} />} label="Connectors" current={cur('connectors')} onClick={() => go({ name: 'connectors' })} />
         <NavItem icon={<Cpu size={18} />} label="Models" current={cur('models')} onClick={() => go({ name: 'models' })} />
       </div>
+      <BrowserGroup onOpen={(p) => { if (route.name !== 'new') navigate({ name: 'new' }); openBrowserPanel(p); onNavigate(); }} />
       <div className="sidebar-label">Recent</div>
       <div className="sidebar-section grow" style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
         {recent.length === 0 && <p className="tiny" style={{ padding: '6px 10px' }}>No tasks yet.</p>}
@@ -76,19 +79,67 @@ export function Sidebar({ route, onNavigate, onSignOut }: { route: Route; onNavi
   );
 }
 
-function NavItem({ icon, label, current, onClick, count, countLabel }: {
+function NavItem({ icon, label, current, onClick, count, countLabel, disabled, title }: {
   icon: React.ReactNode;
   label: string;
   current?: string;
   onClick: () => void;
   count?: number;
   countLabel?: string;
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
-    <button className="nav-item" aria-current={current ? 'page' : undefined} onClick={onClick}>
+    <button className="nav-item" aria-current={current ? 'page' : undefined} onClick={onClick} disabled={disabled} title={title} style={disabled ? { opacity: 0.5 } : undefined}>
       {icon}
       <span>{label}</span>
       {!!count && <span className="count" aria-label={countLabel}>{count}</span>}
     </button>
   );
+}
+
+/** Browser shortcuts and live activity (BR-016, BR-017). Each indicator reads state; none are estimated. */
+function BrowserGroup({ onOpen }: { onOpen: (p: BrowserPanel) => void }) {
+  const s = useBrowserState();
+  const c = activityCounts(s);
+  const online = useOnlineStatus();
+  return (
+    <>
+      <div className="sidebar-label">Browser <span className="badge" style={{ marginLeft: 4 }}>Live</span></div>
+      <div className="sidebar-section">
+        <NavItem icon={<Home size={18} />} label="Homepage" onClick={() => onOpen('homepage')} />
+        <NavItem icon={<Star size={18} />} label="Bookmarks" count={s.bookmarks.length} countLabel={`${s.bookmarks.length} bookmarks`} onClick={() => onOpen('bookmarks')} />
+        <NavItem icon={<History size={18} />} label="History" onClick={() => onOpen('history')} />
+        <NavItem icon={<Download size={18} />} label="Downloads" count={s.downloads.length} countLabel={`${s.downloads.length} downloads`} onClick={() => onOpen('downloads')} />
+        <NavItem icon={<Workflow size={18} />} label="Workflows" disabled title="Arrives with Workflow Studio" onClick={() => undefined} />
+        <div className="tiny" role="status" aria-label="Browser activity" style={{ padding: '4px 10px', display: 'grid', gap: 3 }}>
+          <Indicator on={c.activeAgentTasks > 0} pulse text={c.activeAgentTasks > 0 ? `Agent: ${c.activeAgentTasks} active` : 'Agent: idle'} />
+          <Indicator on={c.loadingTabs > 0} pulse text={c.loadingTabs > 0 ? `Loading ${c.loadingTabs} tab${c.loadingTabs > 1 ? 's' : ''}` : 'No pages loading'} />
+          <Indicator on={c.recording} pulse text={c.recording ? 'Recording workflow' : 'Not recording'} />
+          <Indicator on={online} text={online ? 'Online' : 'Offline'} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Indicator({ on, pulse, text }: { on: boolean; pulse?: boolean; text: string }) {
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span className={pulse && on ? 'dot pulse' : 'dot'} style={{ color: on ? 'var(--accent)' : 'var(--text-3)', width: 6, height: 6 }} aria-hidden="true" />
+      {text}
+    </span>
+  );
+}
+
+function useOnlineStatus(): boolean {
+  const [on, setOn] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const up = () => setOn(true);
+    const down = () => setOn(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  return on;
 }

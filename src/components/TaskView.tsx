@@ -13,7 +13,7 @@ import { BrowserToolbar } from './BrowserToolbar';
 import { BrowserView } from './BrowserView';
 import { HomepageDialog, HistoryDialog, BrowserSettingsDialog, BookmarksDialog, DownloadsDialog } from './BrowserDialogs';
 import { BrowserActionBar } from './BrowserActionBar';
-import { useBrowserState, setView, AgentTask, ACTIVE_STATUSES, startAgentTask, cancelConversationTasks } from '../browser/controller';
+import { useBrowserState, setView, AgentTask, ACTIVE_STATUSES, startAgentTask, cancelConversationTasks, subscribeBrowserPanel, takePendingPanel } from '../browser/controller';
 import { planGoal } from '../browser/agent';
 
 const SUGGESTIONS: { text: string; mode: Mode }[] = [
@@ -60,6 +60,12 @@ export function TaskView({ taskId, online, onToggleNav, onOpenDrawer, navCollaps
   // Details start open only where there is room beside the conversation; on narrow screens they open as an overlay.
   const [contextOpen, setContextOpen] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches);
   const [dialog, setDialog] = useState<Dialogs>(null);
+  // Sidebar requests (BR-016): open a browser dialog, whether this view was mounted before or not.
+  useEffect(() => {
+    const pending = takePendingPanel();
+    if (pending) setDialog(pending);
+    return subscribeBrowserPanel((p) => { takePendingPanel(); setDialog(p); });
+  }, []);
   const [composerKey, setComposerKey] = useState(0);
   const threadRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);

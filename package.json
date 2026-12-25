@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test:browser": "esbuild src/browser/policy.test.ts --bundle --platform=node --format=esm --outfile=/tmp/policy-test.mjs --log-level=warning && node /tmp/policy-test.mjs && esbuild src/browser/controller.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ctl-test.mjs --log-level=warning && node /tmp/ctl-test.mjs && esbuild server/egress.test.ts --bundle --platform=node --format=esm --outfile=/tmp/egress-test.mjs --log-level=warning && node /tmp/egress-test.mjs",
+    "test:browser": "esbuild src/browser/policy.test.ts --bundle --platform=node --format=esm --outfile=/tmp/policy-test.mjs --log-level=warning && node /tmp/policy-test.mjs && esbuild src/browser/controller.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ctl-test.mjs --log-level=warning && node /tmp/ctl-test.mjs && esbuild server/egress.test.ts --bundle --platform=node --format=esm --outfile=/tmp/egress-test.mjs --log-level=warning && node /tmp/egress-test.mjs && esbuild src/browser/homepageSections.test.ts --bundle --platform=node --format=esm --outfile=/tmp/hp-test.mjs --log-level=warning && node /tmp/hp-test.mjs",
     "test:llm": "tsx src/llm/__tests__/gateway.test.ts && tsx src/llm/__tests__/downloads.test.ts && tsx src/llm/__tests__/memory.test.ts"
   },
   "dependencies": {
