@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test:browser": "esbuild src/browser/policy.test.ts --bundle --platform=node --format=esm --outfile=/tmp/policy-test.mjs --log-level=warning && node /tmp/policy-test.mjs && esbuild src/browser/controller.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ctl-test.mjs --log-level=warning && node /tmp/ctl-test.mjs && esbuild server/egress.test.ts --bundle --platform=node --format=esm --outfile=/tmp/egress-test.mjs --log-level=warning && node /tmp/egress-test.mjs"
+    "test:browser": "esbuild src/browser/policy.test.ts --bundle --platform=node --format=esm --outfile=/tmp/policy-test.mjs --log-level=warning && node /tmp/policy-test.mjs && esbuild src/browser/controller.test.ts --bundle --platform=node --format=esm --outfile=/tmp/ctl-test.mjs --log-level=warning && node /tmp/ctl-test.mjs && esbuild server/egress.test.ts --bundle --platform=node --format=esm --outfile=/tmp/egress-test.mjs --log-level=warning && node /tmp/egress-test.mjs",
+    "test:llm": "tsx src/llm/__tests__/gateway.test.ts && tsx src/llm/__tests__/downloads.test.ts && tsx src/llm/__tests__/memory.test.ts"
   },
   "dependencies": {
+    "@wllama/wllama": "^4.1.0",
     "docx": "^9.1.0",
     "lucide-react": "^0.469.0",
     "node-html-parser": "^6.1.13",
@@ -25,6 +27,7 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "simple-icons": "^16.41.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.6.3",
     "vite": "^6.0.3"
   }

@@ -1,3 +1,4 @@
+import { ModelsPage } from './pages/ModelsPage';
 import React, { useEffect, useState } from 'react';
 import { Menu } from 'lucide-react';
 import { useStore } from './store';
@@ -59,6 +60,9 @@ export default function App({ session, onSignOut }: { session?: { displayName: s
       break;
     case 'connectors':
       page = <ConnectorsPage online={online} />;
+      break;
+    case 'models':
+      page = <ModelsPage />;
       break;
     case 'settings':
       page = <SettingsPage />;

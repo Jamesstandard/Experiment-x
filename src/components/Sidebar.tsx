@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bot, FolderKanban, Files, ListChecks, MessageSquare, Plug, Plus, Settings, Timer, AlertCircle, LogOut } from 'lucide-react';
+import { Bot, Cpu, FolderKanban, Files, ListChecks, MessageSquare, Plug, Plus, Settings, Timer, AlertCircle, LogOut } from 'lucide-react';
 import { useStore } from '../store';
 import { Route, navigate } from '../router';
 import { isLive, STATUS_META } from './common';
@@ -37,6 +37,7 @@ export function Sidebar({ route, onNavigate, onSignOut }: { route: Route; onNavi
         <NavItem icon={<Files size={18} />} label="Files" current={cur('files')} onClick={() => go({ name: 'files' })} />
         <NavItem icon={<Timer size={18} />} label="Automations" current={cur('automations')} onClick={() => go({ name: 'automations' })} />
         <NavItem icon={<Plug size={18} />} label="Connectors" current={cur('connectors')} onClick={() => go({ name: 'connectors' })} />
+        <NavItem icon={<Cpu size={18} />} label="Models" current={cur('models')} onClick={() => go({ name: 'models' })} />
       </div>
       <div className="sidebar-label">Recent</div>
       <div className="sidebar-section grow" style={{ overflowY: 'auto', flex: 1, minHeight: 0 }}>
